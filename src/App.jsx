@@ -19,7 +19,7 @@ function readWorkbook(wb) {
   const data={}; const warnings=[];
   for(const row of statusRows.slice(1)){
     const name=clean(row[0]); if(!name)continue;
-    data[norm(name)]={name,manualStatus:clean(row[9])||(/^=/.test(clean(row[1]))?'':clean(row[1])),district:clean(row[10])||clean(row[15]),redeemed:clean(row[11]),reseated:clean(row[12]),verification:clean(row[17]),reinhabited:clean(row[18]),memberCount:0,officeCounts:{}};
+    data[norm(name)]={name,manualStatus:(/^=/.test(clean(row[9]))?'':clean(row[9]))||(/^=/.test(clean(row[1]))?'':clean(row[1])),district:clean(row[10])||clean(row[15]),redeemed:clean(row[11]),reseated:clean(row[12]),verification:clean(row[17]),reinhabited:clean(row[18]),memberCount:0,officeCounts:{}};
   }
   for (let i=4;i<roster.length;i++) {
     const row=roster[i],name=clean(row?.[0]),person=clean(row?.[1]),role=clean(row?.[4]);
