@@ -1,23 +1,27 @@
-# Texas Roster integration (December 2026)
+# Texas County Map Studio — publishing and county position workflow
 
-The Studio imports the **local** Texas Roster workbook (.xlsm or .xlsx). It requires a worksheet called `Main Roster` with row 4 headers, County in A, Name in B, and assigned Position in E. The `County Status` worksheet supplies manual operational status (column B), district (column K), redeemed (L), and reseated (M). Other office flags are recomputed from **assigned Position**, not the JotForm interest field.
+## What was repaired
 
-## Display modes
+- The Studio preview now embeds the **existing 254-county public map**, instead of attempting to draw a separate and inconsistent county geometry dataset.
+- Its **County Positions** view shows one row per county, membership totals, Representative, Chief Justice, Associate Justice seats, Clerk, Sheriff, District, Redeemed and Reseated values.
+- The public map retains its original county profile pages and office listings. A new data overlay updates occupancy without deleting the original district list, county census fields or county profiles.
+- The public website has a display-mode selector and mode-specific legend.
+- A GitHub Pages workflow deploys the Studio from `main`. In repository **Settings → Pages**, select **GitHub Actions** as the build/deployment source if necessary.
 
-Representatives; redeemed/reseated; member totals; districts; and county office occupancy. Legends change with the chosen mode. The Studio retains only county-level aggregate values in browser localStorage and exports a public JSON file without roster contact details.
+## Excel import and publishing
 
-## Publishing
+1. Save the master `.xlsm` workbook locally.
+2. Open the deployed Studio and **Import Master Roster**.
+3. Use **County Positions** to review calculated office occupancy. Check any warnings.
+4. Inspect the preview, then choose **Publish to Public Website**.
+5. For browser publishing, use a fine-grained GitHub token with **Contents: Read and write** on the **texas-county-public-map** repository only. Paste it into the password field for that session. The token is held only in the running page's component state and is never inserted into a commit, exported dataset or localStorage.
+6. Confirm publication. The Studio writes `county-data.json` on the `main` branch of the public map repository. The public website fetches that file at load time.
+7. Check the live site after GitHub Pages updates. Repeat import and publication after subsequent roster edits.
 
-Importing the spreadsheet is **not** automatic file watching or publishing. Click Import after saving a local Excel change. Download the reviewed county-level JSON to publish separately. The public map website is a separate repository; this change does not automatically modify that site.
+Browser-only tools cannot monitor an Excel file on your computer; auto-sync on save is not implemented. If you do not want to provide a publishing token, select **Download Public County JSON**, then add `county-data.json` through the GitHub web interface.
 
-## Geographic data
+## Separation and privacy
 
-The studio attempts to load 254 Texas county shapes from a public GeoJSON over the network. Its previous built-in preview contains only 20 placeholder counties and is not a complete/offline geographic boundary source. If the external feed is unreachable, a warning displays.
+The private roster file is never uploaded into the public map repository by Studio. Only county name, assigned office *occupancy* (not member identities), status, district, and numeric county membership totals are published. Do not publish personal roster contact fields. County "Redeemed", "Reseated" and district fields are manual, not inferred from office assignment.
 
-## Workbook side
-
-The provided updated .xlsm workbook has formula-driven county status C:H, I, N:O and a public-safe `Map Export` tab. County Status B and K:M remain user-maintained designations. Existing county/position worksheets were preserved with their VBA refresh workflow; their existing Refresh All mechanism is separate from the new formula-driven County Status tab. Excel must recalculate formulas; use a macro-enabled Excel application to test the existing macro after opening the updated workbook.
-
-## Important
-
-Do not push a full .xlsm roster, personal contact information, GitHub credentials or access tokens into a public GitHub repository.
+The current public map already had a rich county office profile and the Studio previously had a limited placeholder map implementation. The repair deliberately preserves the original public profiles rather than replacing the map with synthetic geometry.
