@@ -1,8 +1,6 @@
 import React, {useEffect,useMemo,useState} from 'react';
 import * as XLSX from 'xlsx';
 import MapEditor from './components/MapEditor';
-import CountyDetailsPanel from './components/CountyDetailsPanel';
-import countyShapes from './data/texas-counties.json';
 import './styles/app.css';
 
 const clean = x => String(x == null ? '' : x).trim();
@@ -72,7 +70,11 @@ function App(){
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
   const [mapStyle,setMapStyle]=useState('flat');
-  const mapCount=countyShapes.features.length;
+  const [view,setView]=useState('map');
+  const [githubToken,setGithubToken]=useState('');
+  const [publishMessage,setPublishMessage]=useState('');
+  const [publishing,setPublishing]=useState(false);
+  const [countySearch,setCountySearch]=useState('');
   useEffect(()=>{try{localStorage.setItem('txCountyRecordsV1',JSON.stringify(records))}catch{}},[records]);
   async function importFile(ev){
     const file=ev.target.files?.[0];if(!file)return;setLoading(true);setError('');
@@ -84,17 +86,42 @@ function App(){
     }catch(err){setError(err.message||String(err))}
     finally{setLoading(false);ev.target.value=''}
   }
-  function exportPublic(){
+  function publicPayload(){
     const countyData=Object.values(records).map(({name,manualStatus,district,redeemed,reseated,memberCount,representative,chiefJustice,associateJustices,clerk,sheriff,positionsFilled})=>({county:name,status:manualStatus,district,redeemed,reseated,members:memberCount,representative,chiefJustice,associateJustices,clerk,sheriff,positionsFilled}));
-    const output={schemaVersion:1,generatedAt:new Date().toISOString(),defaultMode:mode,counties:countyData};
-    const url=URL.createObjectURL(new Blob([JSON.stringify(output,null,2)],{type:'application/json'}));
-    const a=document.createElement('a');a.href=url;a.download='texas-county-public-data.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    return {schemaVersion:1,generatedAt:new Date().toISOString(),defaultMode:mode,counties:countyData};
   }
+  function exportPublic(){
+    const output=publicPayload();
+    const url=URL.createObjectURL(new Blob([JSON.stringify(output,null,2)],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download='county-data.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  async function publish(){
+    if(!githubToken.trim()){setPublishMessage('A GitHub fine-grained token with Contents: Read and write permission for texas-county-public-map is required.');return;}
+    if(!Object.keys(records).length){setPublishMessage('Import a roster first.');return;}
+    if(!window.confirm('Publish reviewed county-level totals and position occupancy to the public Texas map?'))return;
+    setPublishing(true);setPublishMessage('Publishing…');
+    try{
+      const repo='indigoenterpriseslimited-jpg/texas-county-public-map',file='county-data.json';
+      const endpoint='https://api.github.com/repos/'+repo+'/contents/'+file;
+      const headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+githubToken.trim(),'X-GitHub-Api-Version':'2022-11-28'};
+      const previous=await fetch(endpoint,{headers});
+      let sha;
+      if(previous.ok)sha=(await previous.json()).sha;
+      else if(previous.status!==404)throw Error('Cannot read publishing destination: HTTP '+previous.status+' '+(await previous.text()).slice(0,180));
+      const content=JSON.stringify(publicPayload(),null,2);
+      const bytes=new TextEncoder().encode(content);
+      let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
+      const body={message:'Publish reviewed Texas county map data from Studio',content:btoa(binary),branch:'main'};
+      if(sha)body.sha=sha;
+      const response=await fetch(endpoint,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)});
+      if(!response.ok)throw Error('GitHub rejected publication: HTTP '+response.status+' '+(await response.text()).slice(0,200));
+      setPublishMessage('Published county-data.json to the public-map repository. GitHub Pages may take a short period to deploy.');
+    }catch(e){setPublishMessage('Publication failed: '+(e.message||String(e)));}
+    finally{setPublishing(false)}
+  }
+  const publicData=useMemo(()=>publicPayload(),[records,mode]);
   const county=records[norm(selected)]||null;
-  const visible=useMemo(()=>Object.fromEntries(countyShapes.features.map(f=>{
-    const name=f.properties.name;
-    return [name,{color:colorFor(records[norm(name)],mode)}]
-  })),[records,mode]);
+  const countyNames=useMemo(()=>Object.values(records).filter(d=>d.name.toLowerCase().includes(countySearch.toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name)),[records,countySearch]);
   const legend=mode==='representatives'?[['#2676af','County with Representative'],['#e3c44b','Members / no Representative'],['#c4b596','No active members']]:mode==='reseating'?[['#6f4cab','Reseated'],['#1e9470','Redeemed'],['#2676af','Reseating'],['#e3c44b','Members / not designated'],['#c4b596','No active members']]:mode==='members'?[['#14558b','10+ members'],['#3f89af','5–9 members'],['#9dd0df','1–4 members'],['#c4b596','0 members']]:mode==='offices'?[['#137a4b','6 positions filled'],['#65ab7a','3–5 positions'],['#dfbc56','1–2 positions'],['#c4b596','No positions']]:[['#c4b596','Unassigned'],['#3f89af','Districts: unique colors']];
   return <div className="app-container">
     <header className="app-header"><h1>Texas County Map Studio</h1><p>Workbook-driven county mapping · Private roster stays on your computer</p></header>
@@ -107,13 +134,13 @@ function App(){
        <p className="help-text">Only county totals and assigned positions are retained for the map. Changes to a local Excel file require re-importing it.</p>
       </section>
       <section className="control-section"><h3>Display Mode</h3><select className="style-select" value={mode} onChange={e=>setMode(e.target.value)}>{Object.entries(modes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></section>
-      <section className="control-section"><h3>Map Style</h3><select className="style-select" value={mapStyle} onChange={e=>setMapStyle(e.target.value)}><option value="flat">Flat</option><option value="embossed">Embossed</option></select></section>
+      <section className="control-section"><h3>Studio Views</h3><div style={{display:'flex',gap:6,flexWrap:'wrap'}}><button className="btn btn-primary" onClick={()=>setView('map')}>Map Preview</button><button className="btn btn-primary" onClick={()=>setView('counties')}>County Positions</button></div></section>
       <section className="control-section"><h3>Legend</h3>{legend.map(([c,label])=><div key={label} style={{display:'flex',gap:9,alignItems:'center',margin:'9px 0'}}><span style={{width:22,height:16,background:c,border:'1px solid #666',display:'inline-block'}}></span><span>{label}</span></div>)}</section>
-      <section className="control-section"><h3>Public Export</h3><button className="btn btn-primary" onClick={exportPublic} disabled={!Object.keys(records).length}>Download public county JSON</button><p className="help-text">Review the JSON before adding it to the public website. This action does not publish to GitHub.</p></section>
-      <section className="control-section"><h3>Coverage</h3><p>County status records: <strong>{Object.keys(records).length}</strong></p><p>Built-in offline preview: <strong>{mapCount} counties</strong>. The map attempts to load all 254 boundaries online.</p>{mapCount<254&&<p className="help-text" style={{color:'#a55c0d'}}>The connected Studio's existing geometry is incomplete. Map display covers only the included counties until a verified 254-county boundary file is installed.</p>}</section>
+      <section className="control-section"><h3>Publish to Website</h3><button className="btn btn-primary" onClick={exportPublic} disabled={!Object.keys(records).length}>Download Public County JSON</button><p className="help-text">To publish directly, provide a fine-grained GitHub token scoped only to texas-county-public-map (Contents: Read and write). It is held in memory for this session, never saved.</p><input type="password" className="text-input" style={{width:'100%'}} placeholder="GitHub publish token" autoComplete="off" value={githubToken} onChange={e=>setGithubToken(e.target.value)}/><button className="btn btn-primary" style={{marginTop:8}} onClick={publish} disabled={publishing||!Object.keys(records).length}>{publishing?'Publishing…':'Publish to Public Website'}</button>{publishMessage&&<p className="help-text" role="status">{publishMessage}</p>}</section>
+      <section className="control-section"><h3>Coverage</h3><p>County status records: <strong>{Object.keys(records).length}</strong></p><p>Map geometry: <strong>254 counties</strong> (shared with public site).</p></section>
       {!!warnings.length&&<section className="control-section"><h3>Review ({warnings.length})</h3><div style={{maxHeight:160,overflowY:'auto'}}>{warnings.map((w,i)=><p className="help-text" key={i}>{w}</p>)}</div></section>}
     </div></aside>
-    <main className="map-container"><MapEditor counties={visible} selectedCounty={selected} onCountySelect={setSelected} baseColor="#c4b596" mapStyle={mapStyle}/></main>
+    <main className="map-container">{view==='map'?<MapEditor publicData={publicData} mode={mode}/>:<div style={{padding:15,overflow:'auto',height:'100%',width:'100%',background:'#fff'}}><h2>County Status & Positions</h2><p>Automatically derived from the Main Roster assigned Position column. Redeemed, Reseated, and District remain manual County Status fields.</p><input className="text-input" value={countySearch} onChange={e=>setCountySearch(e.target.value)} placeholder="Search county" style={{width:'100%',maxWidth:330,marginBottom:12}}/><table style={{borderCollapse:'collapse',width:'100%',fontSize:13}}><thead><tr>{['County','Members','Representative','Chief Justice','Associate Justices','Clerk','Sheriff','District','Redeemed','Reseated'].map(h=><th key={h} style={{padding:7,borderBottom:'2px solid #aaa',textAlign:'left'}}>{h}</th>)}</tr></thead><tbody>{countyNames.map(d=><tr key={d.name} onClick={()=>setSelected(d.name)} style={{cursor:'pointer',background:selected===d.name?'#e9f5ff':'transparent'}}><td style={{padding:6,borderBottom:'1px solid #ddd'}}>{d.name}</td><td>{d.memberCount}</td><td>{d.representative?'Filled':'Vacant'}</td><td>{d.chiefJustice?'Filled':'Vacant'}</td><td>{d.associateJustices}/2</td><td>{d.clerk?'Filled':'Vacant'}</td><td>{d.sheriff?'Filled':'Vacant'}</td><td>{d.district||'—'}</td><td>{d.redeemed||'—'}</td><td>{d.reseated||'—'}</td></tr>)}</tbody></table></div>}</main>
     {selected&&<aside className="details-panel-sidebar"><div className="county-details-panel">
       <h2>{selected} <button className="close-btn" onClick={()=>setSelected(null)}>×</button></h2>
       {county?<div className="panel-content"><p><b>Active roster members:</b> {county.memberCount}</p><p><b>County status:</b> {county.manualStatus||'Not specified'}</p><p><b>District:</b> {county.district||'Not assigned'}</p><p><b>Redeemed:</b> {county.redeemed||'Not specified'}</p><p><b>Reseated:</b> {county.reseated||'Not specified'}</p><hr/><p><b>Representative:</b> {county.representative?'Yes':'No'}</p><p><b>Chief Justice:</b> {county.chiefJustice?'Yes':'No'}</p><p><b>Associate Justices:</b> {county.associateJustices} of 2</p><p><b>County Clerk:</b> {county.clerk?'Yes':'No'}</p><p><b>County Sheriff:</b> {county.sheriff?'Yes':'No'}</p></div>:<p>No county data imported.</p>}
