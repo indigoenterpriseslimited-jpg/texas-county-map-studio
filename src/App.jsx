@@ -132,9 +132,13 @@ function App(){
     <div className="main-content"><aside className="control-panel-sidebar"><div className="control-panel">
       <h2>Workbook & Map</h2>
       <section className="control-section"><h3>Import Master Roster</h3>
-       <label htmlFor="master-roster-import" style={{display:'block',fontWeight:700,marginBottom:7}}>Select your Excel roster:</label>
-       <input id="master-roster-import" aria-label="Import Master Roster Excel file" type="file" accept=".xlsx,.xlsm,.xls" onChange={importFile} style={{display:'block',width:'100%',maxWidth:'100%',boxSizing:'border-box',padding:'10px 6px',border:'2px solid #176b9e',borderRadius:6,background:'#e7f3fc',color:'#162b40',fontSize:14,cursor:'pointer'}}/>
-       <p className="help-text" style={{fontWeight:600}}>Click “Choose File” above to import your .xlsm workbook.</p>
+       <label htmlFor="master-roster-import" style={{position:'relative',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:7,minHeight:120,boxSizing:'border-box',width:'100%',padding:'15px 12px',background:'#eaf4fc',border:'2px dashed #176b9e',borderRadius:10,textAlign:'center',color:'#123955',cursor:'pointer',overflow:'hidden'}}>
+         <span style={{fontSize:26,lineHeight:1}} aria-hidden="true">▣</span>
+         <strong style={{display:'block',fontSize:15}}>Choose Excel Workbook</strong>
+         <span style={{fontSize:12}}>Click anywhere in this box to browse</span>
+         <span style={{fontSize:12,opacity:.85}}>Accepts .xlsm, .xlsx, .xls</span>
+         <input id="master-roster-import" aria-label="Choose Excel workbook to import" type="file" accept=".xlsx,.xlsm,.xls" onChange={importFile} style={{position:'absolute',inset:0,width:'100%',height:'100%',opacity:0,cursor:'pointer'}}/>
+       </label>
        <p className="help-text">{loading?'Reading workbook…':fileName||'Select your saved Texas Roster workbook.'}</p>
        {error&&<p role="alert" style={{color:'#b92b33'}}>{error}</p>}
        <p className="help-text">Only county totals and assigned positions are retained for the map. Changes to a local Excel file require re-importing it.</p>
