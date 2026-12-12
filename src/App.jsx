@@ -132,7 +132,9 @@ function App(){
     <div className="main-content"><aside className="control-panel-sidebar"><div className="control-panel">
       <h2>Workbook & Map</h2>
       <section className="control-section"><h3>Import Master Roster</h3>
-       <label className="btn btn-primary" style={{display:'block',cursor:'pointer'}}>Choose Excel .xlsm / .xlsx<input type="file" accept=".xlsx,.xlsm,.xls" style={{display:'none'}} onChange={importFile}/></label>
+       <label htmlFor="master-roster-import" style={{display:'block',fontWeight:700,marginBottom:7}}>Select your Excel roster:</label>
+       <input id="master-roster-import" aria-label="Import Master Roster Excel file" type="file" accept=".xlsx,.xlsm,.xls" onChange={importFile} style={{display:'block',width:'100%',maxWidth:'100%',boxSizing:'border-box',padding:'10px 6px',border:'2px solid #176b9e',borderRadius:6,background:'#e7f3fc',color:'#162b40',fontSize:14,cursor:'pointer'}}/>
+       <p className="help-text" style={{fontWeight:600}}>Click “Choose File” above to import your .xlsm workbook.</p>
        <p className="help-text">{loading?'Reading workbook…':fileName||'Select your saved Texas Roster workbook.'}</p>
        {error&&<p role="alert" style={{color:'#b92b33'}}>{error}</p>}
        <p className="help-text">Only county totals and assigned positions are retained for the map. Changes to a local Excel file require re-importing it.</p>
